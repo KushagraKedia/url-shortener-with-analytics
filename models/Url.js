@@ -15,6 +15,10 @@ const urlSchema = new mongoose.Schema({
     },click: {
         type: Number,
         default: 0
+    },
+    expiresAt: {
+        type: Date,
+        default: null
     }
 },{timestamps: true})
 
