@@ -1,90 +1,82 @@
 # URL Shortener with Analytics
 
-A backend application built using **Node.js, Express.js, and MongoDB** that allows users to create shortened URLs, redirect visitors to original URLs, and track link activity.
+A backend URL shortener application built using **Node.js, Express.js, MongoDB, and Redis**. It allows authenticated users to create and manage short URLs, track clicks, and view URL analytics.
 
 ## Features
 
-- **User Authentication:** Register and log in using email and password.
-- **JWT Authorization:** Protect private routes using JSON Web Tokens.
-- **URL Shortening:** Generate unique short codes for long URLs.
-- **URL Redirection:** Redirect visitors to the original URL using the generated short link.
-- **Click Tracking:** Track the number of clicks on each shortened URL.
-- **Click Analytics:** Store click timestamps and referral sources.
-- **User-specific URLs:** Retrieve URLs created by the authenticated user.
-- **MVC Architecture:** Organized codebase with models, controllers, routes, services, middleware, and utilities.
+### Authentication
+- User registration and login.
+- Password hashing using bcrypt.
+- JWT-based authentication.
+- Protected API routes.
+
+### URL Management
+- Create short URLs with randomly generated short codes.
+- Redirect short URLs to their original URLs.
+- Retrieve individual URLs.
+- Delete URLs.
+- Optional URL expiration.
+
+### Analytics
+- Track the total number of clicks.
+- Store individual click records.
+- Track referrers.
+- Retrieve click analytics for individual URLs.
+- Paginated analytics results.
+
+### Redis Caching
+- Redis integration using ioredis.
+- Cache-aside pattern for URL redirection.
+- Cache hit and cache miss handling.
+- Cache expiration using TTL.
+- Cache invalidation when a URL is deleted.
+- Fallback to MongoDB when Redis is unavailable.
 
 ## Tech Stack
 
 - **Runtime:** Node.js
 - **Backend Framework:** Express.js
-- **Database:** MongoDB
-- **ODM:** Mongoose
-- **Authentication:** JWT
-- **Password Hashing:** bcryptjs
+- **Database:** MongoDB with Mongoose
+- **Caching:** Redis with ioredis
+- **Authentication:** JSON Web Tokens (JWT)
+- **Password Hashing:** bcrypt
 - **API Testing:** Postman
 
 ## Project Structure
 
 ```text
 backend/
-│
 ├── config/
-│   └── db.js
-│
+│   ├── db.js
+│   └── redis.js
 ├── controllers/
-│   ├── analyticsController.js
-│   ├── authController.js
-│   └── urlController.js
-│
 ├── middleware/
-│   └── authMiddleware.js
-│
 ├── models/
-│   ├── Click.js
-│   ├── Url.js
-│   └── Users.js
-│
 ├── routes/
-│   ├── analyticsRoutes.js
-│   ├── authRoutes.js
-│   ├── redirectRoutes.js
-│   └── urlRoutes.js
-│
 ├── services/
-│   ├── analyticsService.js
-│   ├── authServices.js
-│   └── urlServices.js
-│
 ├── utils/
-│   └── generateShortCode.js
-│
 ├── .env.example
 ├── .gitignore
 ├── package.json
 └── server.js
 ```
 
-## Getting Started
+## Installation and Setup
 
 ### 1. Clone the repository
 
 ```bash
 git clone https://github.com/KushagraKedia/url-shortener-with-analytics.git
-```
-
-### 2. Navigate to the backend directory
-
-```bash
 cd url-shortener-with-analytics/backend
 ```
 
-### 3. Install dependencies
+### 2. Install dependencies
 
 ```bash
 npm install
 ```
 
-### 4. Configure environment variables
+### 3. Configure environment variables
 
 Create a `.env` file in the backend directory:
 
@@ -93,84 +85,65 @@ PORT=5000
 MONGO_URI=your_mongodb_connection_string
 JWT_SECRET=your_jwt_secret
 BASE_URL=http://localhost:5000
+
+REDIS_HOST=127.0.0.1
+REDIS_PORT=6379
+REDIS_PASSWORD=
 ```
 
-### 5. Start the server
+Update the values according to your configuration.
 
-Development mode:
+### 4. Start Redis
+
+Make sure your Redis server is running before starting the application.
+
+### 5. Start the server
 
 ```bash
 npm run dev
 ```
 
-Production mode:
-
-```bash
-npm start
-```
-
-The server will run at:
-
-`http://localhost:5000`
-
 ## API Endpoints
 
-| Method | Endpoint | Description | Authentication |
-|---|---|---|---|
-| POST | `/api/auth/register` | Register a new user | No |
-| POST | `/api/auth/login` | Log in a user | No |
-| GET | `/api/auth/profile` | Access user profile | Yes |
-| POST | `/api/urls/create` | Create a shortened URL | Yes |
-| GET | `/:shortCode` | Redirect to original URL | No |
-| GET | `/api/analytics/my-urls` | Get URLs created by the logged-in user | Yes |
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/auth/register` | Register a user |
+| POST | `/api/auth/login` | Login |
+| GET | `/api/auth/profile` | Get user profile |
+| POST | `/api/urls/create` | Create a short URL |
+| GET | `/api/urls/:urlId` | Get URL details |
+| DELETE | `/api/urls/:urlId` | Delete a URL |
+| GET | `/api/analytics/my-urls` | Get user's URLs |
+| GET | `/api/analytics/:urlId/clicks` | Get click analytics |
+| GET | `/:shortCode` | Redirect to original URL |
 
-### Example: Create a Short URL
+Protected endpoints require a JWT in the Authorization header:
 
-**Request**
-
-```http
-POST /api/urls/create
+```text
+Authorization: Bearer YOUR_JWT_TOKEN
 ```
 
-Include a Bearer JWT token in the Authorization header.
+## Redis Caching Workflow
 
-**Request Body**
+The application uses the cache-aside pattern for URL redirection.
 
-```json
-{
-  "originalUrl": "https://www.youtube.com"
-}
-```
+1. When a short URL is requested, the application checks Redis first.
+2. If the URL exists in Redis, it retrieves the cached data (cache hit).
+3. If the URL is not cached, it fetches the data from MongoDB (cache miss).
+4. The fetched data is stored in Redis with a TTL.
+5. When a URL is deleted, its corresponding Redis cache entry is invalidated.
 
-The API returns the generated short code and short URL.
-
-## Analytics
-
-Each click on a shortened URL is recorded with:
-
-- Associated URL
-- Click timestamp
-- Referral source
-
-The application also maintains a click counter for each shortened URL.
-
-## Security
-
-- Passwords are hashed before being stored.
-- JWT authentication protects private endpoints.
-- Users can access their own URL resources through authenticated routes.
-- Environment variables are used for sensitive configuration.
+Click counts and individual click analytics are still persisted in MongoDB.
 
 ## Future Improvements
 
-- Redis caching for faster URL redirection.
-- Rate limiting to prevent API abuse.
-- URL expiration functionality.
-- Advanced analytics and dashboard.
-- Deployment on AWS.
+- Redis-based rate limiting.
+- Automated testing.
+- API documentation using Swagger.
+- Cloud deployment.
 
----
+## Author
 
-**Author:** Kushagra Kedia
+Kushagra Kedia
 
-**Project:** URL Shortener with Analytics
+GitHub: [KushagraKedia](https://github.com/KushagraKedia)
